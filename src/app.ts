@@ -9,6 +9,7 @@ import { logger } from "./utils/logger";
 import { globalLimiter } from "./middleware/rateLimit";
 import { errorHandler, notFoundHandler } from "./middleware/error";
 import { healthRouter } from "./routes/health";
+import { statusRouter } from "./routes/status";
 import { servicesRouter } from "./routes/services";
 import { bookingsRouter } from "./routes/bookings";
 import { phoneRouter } from "./routes/phone";
@@ -26,6 +27,7 @@ export function createApp() {
 
   // Health checks first: no logging/limits, they're hit constantly by the LB.
   app.use("/health", healthRouter);
+  app.use(statusRouter); // GET / — human-readable "is the API live?" page
 
   app.use(
     pinoHttp({
