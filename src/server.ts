@@ -7,6 +7,7 @@ import { connectMongo, disconnectMongo } from "./db/mongo";
 import { disconnectRedis } from "./db/redis";
 import { subscribeCatalogInvalidation } from "./services/catalog";
 import { createApp } from "./app";
+import { startKeepAlive } from "./jobs/keepAlive";
 
 /**
  * Node runs JS on one core. In cluster mode the primary forks one worker per
@@ -19,6 +20,8 @@ const workers = env.WEB_CONCURRENCY || availableParallelism();
 if (cluster.isPrimary && workers > 1) {
   logger.info({ workers }, "Starting primary");
   for (let i = 0; i < workers; i++) cluster.fork();
+  // Scheduled jobs run once here, not in every worker.
+  const keepAlive = startKeepAlive();
 
   let shuttingDown = false;
   cluster.on("exit", (worker, code, signal) => {
@@ -29,6 +32,7 @@ if (cluster.isPrimary && workers > 1) {
 
   const stop = () => {
     shuttingDown = true;
+    void keepAlive?.stop();
     for (const w of Object.values(cluster.workers ?? {})) w?.process.kill("SIGTERM");
   };
   process.on("SIGTERM", stop);
@@ -40,6 +44,9 @@ if (cluster.isPrimary && workers > 1) {
 async function startWorker() {
   await connectMongo();
   subscribeCatalogInvalidation();
+
+  // Single-process mode (no cluster primary): this process owns the scheduled jobs.
+  const keepAlive = cluster.isPrimary ? startKeepAlive() : null;
 
   const app = createApp();
   const server: Server = app.listen(env.PORT, () => {
@@ -56,6 +63,7 @@ async function startWorker() {
   const shutdown = async (signal: string) => {
     if (closing) return;
     closing = true;
+    void keepAlive?.stop();
     logger.info({ signal }, "Shutting down gracefully");
     const force = setTimeout(() => process.exit(1), 15_000);
     force.unref();

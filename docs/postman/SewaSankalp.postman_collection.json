@@ -1,0 +1,1978 @@
+{
+  "info": {
+    "name": "Sewa Sankalp API",
+    "description": "REST API for Sewa Sankalp (website + admin panel).\n\n**Setup:** import the matching environment (or edit the collection variables), set `baseUrl`, then:\n1. Admin: run **Admin › Auth › Login** — the token is saved to `adminToken` automatically.\n2. Customer flow: **Phone › Send OTP** → **Phone › Verify OTP** (in development the response includes `devCode`) → **Bookings › Create booking**. The phone token and booking reference are saved automatically.\n\nResponses are `{ \"data\": ... }`; errors are `{ \"error\": { \"code\", \"message\", \"details?\" } }`. Full reference: `docs/API.md`.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "noauth"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:4000"
+    },
+    {
+      "key": "phone",
+      "value": "9876543210"
+    },
+    {
+      "key": "otpCode",
+      "value": ""
+    },
+    {
+      "key": "phoneToken",
+      "value": ""
+    },
+    {
+      "key": "bookingReference",
+      "value": ""
+    },
+    {
+      "key": "adminEmail",
+      "value": "admin@example.com"
+    },
+    {
+      "key": "adminPassword",
+      "value": "change-me-please"
+    },
+    {
+      "key": "adminToken",
+      "value": ""
+    },
+    {
+      "key": "bookingId",
+      "value": ""
+    },
+    {
+      "key": "providerId",
+      "value": ""
+    },
+    {
+      "key": "serviceId",
+      "value": ""
+    },
+    {
+      "key": "roleId",
+      "value": ""
+    },
+    {
+      "key": "memberId",
+      "value": ""
+    },
+    {
+      "key": "applicationId",
+      "value": ""
+    },
+    {
+      "key": "idempotencyKey",
+      "value": ""
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.collectionVariables.set(\"idempotencyKey\", pm.variables.replaceIn(\"{{$guid}}\"));"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Health & status",
+      "description": "Unauthenticated, not rate limited. Use these to check the API is live.",
+      "item": [
+        {
+          "name": "Status page (HTML)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": []
+            },
+            "description": "Human-readable status page. 200 when MongoDB (and Redis, if configured) are reachable, 503 otherwise."
+          },
+          "response": []
+        },
+        {
+          "name": "Liveness",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health/live",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health",
+                "live"
+              ]
+            },
+            "description": "The process is up. `{ status: \"ok\" }`"
+          },
+          "response": []
+        },
+        {
+          "name": "Readiness",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health/ready",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health",
+                "ready"
+              ]
+            },
+            "description": "Dependencies reachable. 200 `{ status: \"ok\", mongo: true, redis: true|null }` or 503 `unavailable`."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Services (public)",
+      "description": "Service catalog. Cached in memory; the unfiltered list supports ETag / 304.",
+      "item": [
+        {
+          "name": "List services",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/services?category=home&q=plumb&lang=en",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "services"
+              ],
+              "query": [
+                {
+                  "key": "category",
+                  "value": "home",
+                  "description": "all | home | building | daily",
+                  "disabled": true
+                },
+                {
+                  "key": "q",
+                  "value": "plumb",
+                  "description": "Search name/description",
+                  "disabled": true
+                },
+                {
+                  "key": "lang",
+                  "value": "en",
+                  "description": "hi | en — limits which language `q` searches",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get service by slug",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/services/electrician",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "services",
+                "electrician"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Services available nearby",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/services/nearby?lat=26.85&lng=80.99",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "services",
+                "nearby"
+              ],
+              "query": [
+                {
+                  "key": "lat",
+                  "value": "26.85",
+                  "description": "Latitude"
+                },
+                {
+                  "key": "lng",
+                  "value": "80.99",
+                  "description": "Longitude"
+                }
+              ]
+            },
+            "description": "Slugs of services with at least one active provider within 5 km."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Geo (public)",
+      "description": "",
+      "item": [
+        {
+          "name": "Reverse geocode",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/geo/reverse?lat=26.85&lng=80.99&lang=en",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "geo",
+                "reverse"
+              ],
+              "query": [
+                {
+                  "key": "lat",
+                  "value": "26.85",
+                  "description": ""
+                },
+                {
+                  "key": "lng",
+                  "value": "80.99",
+                  "description": ""
+                },
+                {
+                  "key": "lang",
+                  "value": "en",
+                  "description": "hi | en (default hi)"
+                }
+              ]
+            },
+            "description": "GPS → area name via OpenStreetMap Nominatim. 30 requests / 10 min per IP."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Phone verification",
+      "description": "OTP flow. A number must be verified before it can create a booking.",
+      "item": [
+        {
+          "name": "Check phone status",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/phone/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "phone",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"{{phone}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Send OTP",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/phone/otp",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "phone",
+                "otp"
+              ]
+            },
+            "description": "`purpose`: `booking` (default) skips the SMS if already verified → `{ alreadyVerified: true }`; `session` always sends (needed for provider applications).\n\nReturns `{ expiresIn, resendIn, devCode? }`. `devCode` is only present outside production and is saved to `otpCode`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"{{phone}}\",\n  \"purpose\": \"booking\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "if (pm.response.code < 300 && body && body.data) {",
+                  "  if (body.data.devCode !== undefined && body.data.devCode !== null) pm.collectionVariables.set(\"otpCode\", body.data.devCode);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify OTP",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/phone/verify",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "phone",
+                "verify"
+              ]
+            },
+            "description": "Returns `{ verified: true, token }`. The token (30 min) is saved to `phoneToken`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"{{phone}}\",\n  \"code\": \"{{otpCode}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "if (pm.response.code < 300 && body && body.data) {",
+                  "  if (body.data.token !== undefined && body.data.token !== null) pm.collectionVariables.set(\"phoneToken\", body.data.token);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Bookings (public)",
+      "description": "Customer bookings and booking-fee payments (Razorpay).",
+      "item": [
+        {
+          "name": "Get booking fees",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/bookings/fees",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "bookings",
+                "fees"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Create booking",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotencyKey}}",
+                "description": "8–100 chars, one per form submit"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/bookings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "bookings"
+              ]
+            },
+            "description": "201 with the booking (`reference` like `SS-7K3QX9AB`). Same `Idempotency-Key` again → 200 with the original booking.\n\n`date` must be today (IST) to 90 days ahead. `location` is optional. 403 `PHONE_NOT_VERIFIED` if the number hasn't passed OTP.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"serviceId\": \"electrician\",\n  \"name\": \"Ramesh Kumar\",\n  \"phone\": \"{{phone}}\",\n  \"locality\": \"Gomti Nagar, Lucknow\",\n  \"date\": \"2026-12-15\",\n  \"timeSlot\": \"morning\",\n  \"language\": \"hi\",\n  \"location\": {\n    \"lat\": 26.85,\n    \"lng\": 80.99,\n    \"accuracyM\": 25,\n    \"label\": \"Gomti Nagar, Lucknow\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "if (pm.response.code < 300 && body && body.data) {",
+                  "  if (body.data.reference !== undefined && body.data.reference !== null) pm.collectionVariables.set(\"bookingReference\", body.data.reference);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get booking status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/bookings/{{bookingReference}}?phone={{phone}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "bookings",
+                "{{bookingReference}}"
+              ],
+              "query": [
+                {
+                  "key": "phone",
+                  "value": "{{phone}}",
+                  "description": "Phone used to book"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Create payment order",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/bookings/{{bookingReference}}/payment/order",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "bookings",
+                "{{bookingReference}}",
+                "payment",
+                "order"
+              ]
+            },
+            "description": "Creates (or reuses) the Razorpay order. Returns `{ keyId, orderId, amount (paise), currency, ... }` for Razorpay Checkout.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"{{phone}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Verify payment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/bookings/{{bookingReference}}/payment/verify",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "bookings",
+                "{{bookingReference}}",
+                "payment",
+                "verify"
+              ]
+            },
+            "description": "Send what Razorpay Checkout returns on success. The signature is checked before the booking is marked paid.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"{{phone}}\",\n  \"razorpayOrderId\": \"order_XXXXXXXX\",\n  \"razorpayPaymentId\": \"pay_XXXXXXXX\",\n  \"razorpaySignature\": \"signature-from-checkout\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Provider applications (phone session)",
+      "description": "Uses `phoneToken` from Phone › Verify OTP (request the OTP with `purpose: \"session\"`).",
+      "item": [
+        {
+          "name": "My application",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/provider-applications/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "provider-applications",
+                "me"
+              ]
+            },
+            "description": "The caller's application, or `null`."
+          },
+          "response": []
+        },
+        {
+          "name": "Submit / resubmit application",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/provider-applications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "provider-applications"
+              ]
+            },
+            "description": "multipart/form-data. First submission needs all three photos; a resubmission (status pending/rejected) keeps photos you don't re-upload. 201 on create, 200 on resubmit, 409 `APPLICATION_LOCKED` while under review or after approval.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "name",
+                  "value": "Suresh Yadav",
+                  "type": "text"
+                },
+                {
+                  "key": "address",
+                  "value": "12, Sector B, Aliganj, Lucknow 226024",
+                  "type": "text"
+                },
+                {
+                  "key": "serviceId",
+                  "value": "plumber",
+                  "type": "text",
+                  "description": "Catalog slug, or `other`"
+                },
+                {
+                  "key": "serviceOther",
+                  "value": "",
+                  "type": "text",
+                  "description": "Required when serviceId = other",
+                  "disabled": true
+                },
+                {
+                  "key": "language",
+                  "value": "hi",
+                  "type": "text"
+                },
+                {
+                  "key": "lat",
+                  "value": "26.88",
+                  "type": "text",
+                  "disabled": true
+                },
+                {
+                  "key": "lng",
+                  "value": "80.94",
+                  "type": "text",
+                  "disabled": true
+                },
+                {
+                  "key": "accuracyM",
+                  "value": "30",
+                  "type": "text",
+                  "disabled": true
+                },
+                {
+                  "key": "locationLabel",
+                  "value": "Aliganj, Lucknow",
+                  "type": "text",
+                  "disabled": true
+                },
+                {
+                  "key": "aadhaarFront",
+                  "type": "file",
+                  "src": [],
+                  "description": "Image, max 6 MB"
+                },
+                {
+                  "key": "aadhaarBack",
+                  "type": "file",
+                  "src": [],
+                  "description": "Image, max 6 MB"
+                },
+                {
+                  "key": "selfie",
+                  "type": "file",
+                  "src": [],
+                  "description": "Image, max 6 MB"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ],
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{phoneToken}}",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Payments webhook",
+      "description": "Called by Razorpay, not by clients.",
+      "item": [
+        {
+          "name": "Razorpay webhook",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Razorpay-Signature",
+                "value": "<hmac-sha256 of raw body with RAZORPAY_WEBHOOK_SECRET>"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/payments/razorpay/webhook",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "payments",
+                "razorpay",
+                "webhook"
+              ]
+            },
+            "description": "Signature is verified against the raw body. Without a valid signature → 400 `INVALID_SIGNATURE`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event\": \"payment.captured\",\n  \"payload\": {\n    \"payment\": {\n      \"entity\": {\n        \"id\": \"pay_XXXXXXXX\",\n        \"order_id\": \"order_XXXXXXXX\",\n        \"amount\": 5000,\n        \"currency\": \"INR\",\n        \"status\": \"captured\",\n        \"method\": \"upi\"\n      }\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Admin",
+      "description": "Bearer `adminToken` (set by Auth › Login). Each route checks a permission from the member's role.",
+      "item": [
+        {
+          "name": "Auth",
+          "description": "",
+          "item": [
+            {
+              "name": "Login",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "`{ token, me }`. Token saved to `adminToken`. 10 failed attempts / 15 min per IP.",
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const body = pm.response.json();",
+                      "if (pm.response.code < 300 && body && body.data) {",
+                      "  if (body.data.token !== undefined && body.data.token !== null) pm.collectionVariables.set(\"adminToken\", body.data.token);",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Me",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "me"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Change my password",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/me/password",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "me",
+                    "password"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"currentPassword\": \"{{adminPassword}}\",\n  \"newPassword\": \"a-new-password-123\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Permission catalog",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/permissions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "permissions"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Dashboard",
+          "description": "",
+          "item": [
+            {
+              "name": "Stats",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/stats",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "stats"
+                  ]
+                },
+                "description": "Permission: `dashboard.view`"
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Bookings",
+          "description": "",
+          "item": [
+            {
+              "name": "List bookings",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/bookings?status=pending&service=electrician&providerId={{providerId}}&payment=paid&q=SS-7K3QX9AB&cursor=&limit=25",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "bookings"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "pending",
+                      "description": "pending | approved | completed | rejected",
+                      "disabled": true
+                    },
+                    {
+                      "key": "service",
+                      "value": "electrician",
+                      "description": "Service slug",
+                      "disabled": true
+                    },
+                    {
+                      "key": "providerId",
+                      "value": "{{providerId}}",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "payment",
+                      "value": "paid",
+                      "description": "paid | unpaid",
+                      "disabled": true
+                    },
+                    {
+                      "key": "q",
+                      "value": "SS-7K3QX9AB",
+                      "description": "Exact reference or phone",
+                      "disabled": true
+                    },
+                    {
+                      "key": "cursor",
+                      "value": "",
+                      "description": "`page.nextCursor` from the previous page",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "25",
+                      "description": "1–100",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Permission: `bookings.view`. Response includes `page: { limit, hasMore, nextCursor }`. First result's id is saved to `bookingId`."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const body = pm.response.json();",
+                      "if (body.data && body.data[0]) pm.collectionVariables.set(\"bookingId\", body.data[0]._id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Get booking",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/bookings/{{bookingId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "bookings",
+                    "{{bookingId}}"
+                  ]
+                },
+                "description": "Permission: `bookings.view`"
+              },
+              "response": []
+            },
+            {
+              "name": "Provider suggestions",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/bookings/{{bookingId}}/suggestions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "bookings",
+                    "{{bookingId}}",
+                    "suggestions"
+                  ]
+                },
+                "description": "Permission: `bookings.approve`. Providers ranked: free in slot → nearby → least busy → best rated."
+              },
+              "response": []
+            },
+            {
+              "name": "Approve / assign",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/bookings/{{bookingId}}/approve",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "bookings",
+                    "{{bookingId}}",
+                    "approve"
+                  ]
+                },
+                "description": "Permission: `bookings.approve`. Also used to reassign. 409 `PAYMENT_PENDING` if the fee isn't paid; 409 `PROVIDER_BUSY` if the provider has a job in the same slot (send `force: true` to override).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"providerId\": \"{{providerId}}\",\n  \"note\": \"Customer prefers a call first\",\n  \"force\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Reject",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/bookings/{{bookingId}}/reject",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "bookings",
+                    "{{bookingId}}",
+                    "reject"
+                  ]
+                },
+                "description": "Permission: `bookings.approve`. From pending or approved.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"No provider available in this area\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Complete",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/bookings/{{bookingId}}/complete",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "bookings",
+                    "{{bookingId}}",
+                    "complete"
+                  ]
+                },
+                "description": "Permission: `bookings.approve`. Only from approved.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"note\": \"Job done\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Update admin note",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/bookings/{{bookingId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "bookings",
+                    "{{bookingId}}"
+                  ]
+                },
+                "description": "Permission: `bookings.approve`",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"adminNote\": \"Called customer, confirmed address\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Check payment with Razorpay",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/bookings/{{bookingId}}/payment/check",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "bookings",
+                    "{{bookingId}}",
+                    "payment",
+                    "check"
+                  ]
+                },
+                "description": "Permission: `bookings.view`. Reconciles the order with Razorpay if not yet marked paid."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Providers",
+          "description": "",
+          "item": [
+            {
+              "name": "List providers",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/providers?service=electrician&q=ram&status=active",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "providers"
+                  ],
+                  "query": [
+                    {
+                      "key": "service",
+                      "value": "electrician",
+                      "description": "Service slug",
+                      "disabled": true
+                    },
+                    {
+                      "key": "q",
+                      "value": "ram",
+                      "description": "Name, phone or locality",
+                      "disabled": true
+                    },
+                    {
+                      "key": "status",
+                      "value": "active",
+                      "description": "active | inactive | all (default)",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Permission: `providers.view` or `bookings.approve`. First id saved to `providerId`."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const body = pm.response.json();",
+                      "if (body.data && body.data[0]) pm.collectionVariables.set(\"providerId\", body.data[0]._id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Create provider",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/providers",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "providers"
+                  ]
+                },
+                "description": "Permission: `providers.manage`. 409 if the phone already exists.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Ram Prasad\",\n  \"phone\": \"9123456780\",\n  \"services\": [\n    \"electrician\"\n  ],\n  \"localities\": [\n    \"gomti nagar\",\n    \"indira nagar\"\n  ],\n  \"experienceYears\": 5,\n  \"rating\": 4.5,\n  \"notes\": \"\",\n  \"isActive\": true,\n  \"location\": {\n    \"lat\": 26.85,\n    \"lng\": 80.99,\n    \"label\": \"Gomti Nagar, Lucknow\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const body = pm.response.json();",
+                      "if (pm.response.code < 300 && body && body.data) {",
+                      "  if (body.data._id !== undefined && body.data._id !== null) pm.collectionVariables.set(\"providerId\", body.data._id);",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Update provider",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/providers/{{providerId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "providers",
+                    "{{providerId}}"
+                  ]
+                },
+                "description": "Permission: `providers.manage`. Send any subset of fields; `location: null` removes it.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"isActive\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Provider applications",
+          "description": "",
+          "item": [
+            {
+              "name": "List applications",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/provider-applications?status=submitted&q=&cursor=&limit=25",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "provider-applications"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "submitted",
+                      "description": "submitted | pending | approved | rejected",
+                      "disabled": true
+                    },
+                    {
+                      "key": "q",
+                      "value": "",
+                      "description": "Exact phone or part of a name",
+                      "disabled": true
+                    },
+                    {
+                      "key": "cursor",
+                      "value": "",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "25",
+                      "description": "1–100",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Permission: `applications.view`. First id saved to `applicationId`."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const body = pm.response.json();",
+                      "if (body.data && body.data[0]) pm.collectionVariables.set(\"applicationId\", body.data[0]._id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Counts by status",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/provider-applications/counts",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "provider-applications",
+                    "counts"
+                  ]
+                },
+                "description": "Permission: `applications.view`"
+              },
+              "response": []
+            },
+            {
+              "name": "Get application",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/provider-applications/{{applicationId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "provider-applications",
+                    "{{applicationId}}"
+                  ]
+                },
+                "description": "Permission: `applications.view`"
+              },
+              "response": []
+            },
+            {
+              "name": "Get document image",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/provider-applications/{{applicationId}}/documents/aadhaarFront",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "provider-applications",
+                    "{{applicationId}}",
+                    "documents",
+                    "aadhaarFront"
+                  ]
+                },
+                "description": "Permission: `applications.view`. `:kind` = aadhaarFront | aadhaarBack | selfie. Returns image bytes."
+              },
+              "response": []
+            },
+            {
+              "name": "Review application",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/provider-applications/{{applicationId}}/review",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "provider-applications",
+                    "{{applicationId}}",
+                    "review"
+                  ]
+                },
+                "description": "Permission: `applications.review`. `decision`: approved | pending | rejected. `remark` (≥5 chars) is required unless approved. Approving creates or links a provider.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"approved\",\n  \"remark\": \"\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Services",
+          "description": "",
+          "item": [
+            {
+              "name": "List all services",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/services",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "services"
+                  ]
+                },
+                "description": "Includes inactive. Permission: `services.view`, `providers.view` or `bookings.view`. First id saved to `serviceId`."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const body = pm.response.json();",
+                      "if (body.data && body.data[0]) pm.collectionVariables.set(\"serviceId\", body.data[0]._id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Create service",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/services",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "services"
+                  ]
+                },
+                "description": "Permission: `services.manage`. 409 if the slug exists.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"slug\": \"painter\",\n  \"icon\": \"🎨\",\n  \"category\": \"building\",\n  \"name\": {\n    \"hi\": \"पेंटर\",\n    \"en\": \"Painter\"\n  },\n  \"description\": {\n    \"hi\": \"घर की पुताई\",\n    \"en\": \"Wall painting and touch-ups\"\n  },\n  \"price\": 499,\n  \"rating\": 0,\n  \"badge\": null,\n  \"isActive\": true,\n  \"sortOrder\": 10\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const body = pm.response.json();",
+                      "if (pm.response.code < 300 && body && body.data) {",
+                      "  if (body.data._id !== undefined && body.data._id !== null) pm.collectionVariables.set(\"serviceId\", body.data._id);",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Update service",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/services/{{serviceId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "services",
+                    "{{serviceId}}"
+                  ]
+                },
+                "description": "Permission: `services.manage`. Any subset of fields; `badge: null` removes the badge.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"price\": 549\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Roles",
+          "description": "",
+          "item": [
+            {
+              "name": "List roles",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/roles",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "roles"
+                  ]
+                },
+                "description": "Permission: `roles.view` or `members.manage`"
+              },
+              "response": []
+            },
+            {
+              "name": "Create role",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/roles",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "roles"
+                  ]
+                },
+                "description": "Permission: `roles.manage`. You can only grant permissions you hold.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Dispatcher\",\n  \"description\": \"Assigns providers\",\n  \"permissions\": [\n    \"bookings.view\",\n    \"bookings.approve\",\n    \"providers.view\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const body = pm.response.json();",
+                      "if (pm.response.code < 300 && body && body.data) {",
+                      "  if (body.data._id !== undefined && body.data._id !== null) pm.collectionVariables.set(\"roleId\", body.data._id);",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Update role",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/roles/{{roleId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "roles",
+                    "{{roleId}}"
+                  ]
+                },
+                "description": "Permission: `roles.manage`. Built-in roles can't be edited.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"permissions\": [\n    \"bookings.view\",\n    \"bookings.approve\",\n    \"providers.view\",\n    \"dashboard.view\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Delete role",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/roles/{{roleId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "roles",
+                    "{{roleId}}"
+                  ]
+                },
+                "description": "Permission: `roles.manage`. 409 while members still have the role."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Members",
+          "description": "",
+          "item": [
+            {
+              "name": "List members",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/members",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "members"
+                  ]
+                },
+                "description": "Permission: `members.view` or `members.manage`"
+              },
+              "response": []
+            },
+            {
+              "name": "Create member",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/members",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "members"
+                  ]
+                },
+                "description": "Permission: `members.manage`. 409 if the email exists.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Priya Singh\",\n  \"email\": \"priya@example.com\",\n  \"password\": \"a-strong-password\",\n  \"roleId\": \"{{roleId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const body = pm.response.json();",
+                      "if (pm.response.code < 300 && body && body.data) {",
+                      "  if (body.data._id !== undefined && body.data._id !== null) pm.collectionVariables.set(\"memberId\", body.data._id);",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Update member",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/members/{{memberId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "members",
+                    "{{memberId}}"
+                  ]
+                },
+                "description": "Permission: `members.manage`. Fields: name, roleId, isActive, password (reset).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Priya Singh\",\n  \"roleId\": \"{{roleId}}\",\n  \"isActive\": true\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Geo",
+          "description": "",
+          "item": [
+            {
+              "name": "Search places",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/geo/search?q=Gomti Nagar Lucknow",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "geo",
+                    "search"
+                  ],
+                  "query": [
+                    {
+                      "key": "q",
+                      "value": "Gomti Nagar Lucknow",
+                      "description": "3–160 chars"
+                    }
+                  ]
+                },
+                "description": "Up to 5 places in India. Permission: `providers.manage` or `applications.review`."
+              },
+              "response": []
+            }
+          ]
+        }
+      ],
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{adminToken}}",
+            "type": "string"
+          }
+        ]
+      }
+    }
+  ]
+}

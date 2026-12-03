@@ -38,6 +38,17 @@ const schema = z.object({
   // Per-booking fees in rupees, charged online before a booking can be confirmed.
   PLATFORM_FEE: z.coerce.number().int().min(0).max(10_000).default(25),
   CONVENIENCE_FEE: z.coerce.number().int().min(0).max(10_000).default(25),
+  // Keep-alive: pings <KEEP_ALIVE_URL>/health/ready on a schedule so free-tier hosts
+  // (e.g. Render) don't put the API to sleep. Must be the PUBLIC URL: only traffic that
+  // arrives through the host's proxy resets its idle timer. Falls back to Render's
+  // RENDER_EXTERNAL_URL; with neither set, the job stays off (e.g. local dev).
+  KEEP_ALIVE_URL: z
+    .string()
+    .optional()
+    .transform((v) => (v || process.env.RENDER_EXTERNAL_URL || "").replace(/\/$/, "") || undefined)
+    .pipe(z.string().url().optional()),
+  // node-cron expression. Default: every 4 minutes.
+  KEEP_ALIVE_CRON: z.string().default("*/4 * * * *"),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
 });
 

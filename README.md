@@ -18,47 +18,11 @@ In the website, set `NEXT_PUBLIC_API_URL` (see `website/.env.local`).
 
 ## Endpoints
 
+The full API reference is in [docs/API.md](docs/API.md). A Postman collection and a local environment are in [docs/postman/](docs/postman/).
+
+Open http://localhost:4000/ for a status page showing whether the API, MongoDB and Redis are up.
+
 All responses look like `{ "data": ... }`, and errors look like `{ "error": { "code", "message", "details?" } }`.
-
-### Public
-
-| Method | Path | Notes |
-|---|---|---|
-| GET | `/api/v1/services` | `?category=home\|building\|daily&q=text&lang=hi\|en`. Cached in memory, sends ETag/304 |
-| GET | `/api/v1/services/:slug` | e.g. `/services/electrician` |
-| POST | `/api/v1/bookings` | Body: `serviceId, name, phone, locality, date (YYYY-MM-DD), timeSlot (morning\|afternoon\|evening), language`. Send an `Idempotency-Key` header so a retry can't create a duplicate. Returns `reference` (e.g. `SS-7K3QX9AB`) |
-| GET | `/api/v1/bookings/:reference?phone=` | Customer status check. The phone must match the booking |
-| GET | `/health/live`, `/health/ready` | Liveness and readiness (Mongo/Redis) probes |
-
-### Admin (send `Authorization: Bearer <token>`)
-
-Every admin route checks a **permission**. A member's permissions come from their **role**. The built-in **Super Admin** role always has every permission and can't be edited or deleted.
-
-| Method | Path | Permission |
-|---|---|---|
-| POST | `/api/v1/admin/auth/login` | — (`{ email, password }` → `{ token, me }`) |
-| GET | `/api/v1/admin/me` · POST `/me/password` | signed in |
-| GET | `/api/v1/admin/permissions` | signed in (the permission catalog) |
-| GET | `/api/v1/admin/stats` | `dashboard.view` |
-| GET | `/api/v1/admin/bookings` `?status=&service=&q=&cursor=&limit=` | `bookings.view` |
-| GET | `/api/v1/admin/bookings/:id` | `bookings.view` |
-| GET | `/api/v1/admin/bookings/:id/suggestions` | `bookings.approve` (ranked providers for this request) |
-| POST | `/api/v1/admin/bookings/:id/approve` `{ providerId, note?, force? }` | `bookings.approve` (also used to reassign) |
-| POST | `/api/v1/admin/bookings/:id/reject` `{ reason }` · `/complete` | `bookings.approve` |
-| GET · POST · PATCH | `/api/v1/admin/providers[/:id]` | `providers.view` / `providers.manage` |
-| GET · POST · PATCH | `/api/v1/admin/services[/:id]` | `services.view` / `services.manage` |
-| GET · POST · PATCH · DELETE | `/api/v1/admin/roles[/:id]` | `roles.view` / `roles.manage` |
-| GET · POST · PATCH | `/api/v1/admin/members[/:id]` | `members.view` / `members.manage` |
-
-**Request lifecycle:** `pending` → `approved` (a provider is assigned) → `completed`. A `pending` or `approved` request can also be `rejected`, with a reason. Every change is recorded in the request's `history`.
-
-**Access rules enforced by the API:**
-- Permissions are loaded on every request. Role edits, role changes and deactivations take effect immediately; nobody has to sign in again.
-- You can only grant permissions you hold yourself, so a member can't escalate their own access.
-- Only a Super Admin can assign the Super Admin role or edit another Super Admin.
-- You can't change your own role or deactivate yourself. The last active Super Admin can't be removed.
-- A role can't be deleted while members still have it.
-- A provider can't be assigned to a service they don't offer. Assigning a provider who already has a job in the same date and time slot returns `409 PROVIDER_BUSY`. Send `force: true` to assign them anyway.
 
 ### Seed data
 
@@ -75,6 +39,7 @@ Every admin route checks a **permission**. A member's permissions come from thei
 | Duplicates | Unique `Idempotency-Key` index, which also covers two identical requests racing each other |
 | Abuse | Per-IP rate limits (global, booking, lookup, login), 16 KB body cap, helmet, CORS allow-list |
 | Horizontal scale | Stateless JWT auth. With `REDIS_URL` set, rate limits and cache invalidation are shared across all instances |
+| Cold starts on free hosting | A `node-cron` job in the cluster primary pings `KEEP_ALIVE_URL/health/ready` every 4 minutes (`KEEP_ALIVE_CRON`), so hosts like Render never idle the API out. On Render it uses `RENDER_EXTERNAL_URL` automatically; it is off when no URL is set |
 | Zero-downtime deploys | Graceful shutdown on SIGTERM. Keep-alive timeout is longer than the load balancer's, which avoids random 502s |
 
 ### Measured locally
